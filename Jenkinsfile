@@ -1,0 +1,61 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Environment Validation') {
+            steps {
+                sh '''
+                    echo "Checking build environment..."
+
+                    echo "Git version:"
+                    git --version
+
+                    echo "Java version:"
+                    java -version
+
+                    echo "Docker version:"
+                    docker version --format '{{.Client.Version}}'
+
+                    echo "Docker Compose version:"
+                    docker compose version
+                '''
+            }
+        }
+
+        stage('Project Validation') {
+            steps {
+                sh '''
+                    echo "Validating AIP project structure..."
+
+                    test -f README.md
+                    test -f .gitignore
+                    test -f jenkins/Dockerfile
+                    test -f jenkins/compose.yaml
+
+                    echo "All required project files are present."
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'AIP CI pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'AIP CI pipeline failed. Check the stage logs.'
+        }
+    }
+}
