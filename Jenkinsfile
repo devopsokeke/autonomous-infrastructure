@@ -29,6 +29,9 @@ pipeline {
 
                     echo "Docker Compose version:"
                     docker compose version
+                   
+                    echo "Terraform version:"
+                    terraform version
                 '''
             }
         }
