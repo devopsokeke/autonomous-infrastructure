@@ -84,13 +84,14 @@ pipeline {
             steps {
                 dir('terraform/local-lab') {
                     sh '''
+                        set -o pipefail
                         echo "Generating development Terraform plan..."
 
                         terraform workspace select default
 
                         terraform plan \
                             -input=false \
-                            -no-color
+                            -no-color | tee development-plan.txt
 
                         echo "Development Terraform plan completed."
 
@@ -107,7 +108,7 @@ pipeline {
                         terraform plan \
                             -input=false \
                             -no-color \
-                            -var-file=production.tfvars
+                            -var-file=production.tfvars | tee production-plan.txt
 
                         echo "Production Terraform plan completed."
                     '''
@@ -118,6 +119,10 @@ pipeline {
 
     post {
         success {
+            archiveArtifacts(
+                artifacts: 'terraform/local-lab/development-plan.txt,terraform/local-lab/production-plan.txt',
+                fingerprint: true
+            )
             echo 'AIP CI pipeline completed successfully.'
         }
 
