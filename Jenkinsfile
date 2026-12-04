@@ -50,6 +50,20 @@ pipeline {
                 '''
             }
         }
+        stage('Terraform Format Check') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                        echo "Checking Terraform formatting..."
+
+                        terraform fmt -check -recursive
+
+                        echo "Terraform formatting check passed."
+                    '''
+                }
+            }
+        }
+
     }
 
     post {
