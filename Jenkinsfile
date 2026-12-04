@@ -80,7 +80,40 @@ pipeline {
                 }
             }
         }
+        stage('Terraform Plan') {
+            steps {
+                dir('terraform/local-lab') {
+                    sh '''
+                        echo "Generating development Terraform plan..."
 
+                        terraform workspace select default
+
+                        terraform plan \
+                            -input=false \
+                            -no-color
+
+                        echo "Development Terraform plan completed."
+
+                        echo "Selecting or creating production workspace..."
+
+                        if terraform workspace select production; then
+                            echo "Production workspace selected."
+                        else
+                            terraform workspace new production
+                        fi
+
+                        echo "Generating production Terraform plan..."
+
+                        terraform plan \
+                            -input=false \
+                            -no-color \
+                            -var-file=production.tfvars
+
+                        echo "Production Terraform plan completed."
+                    '''
+                }
+            }
+        }
     }
 
     post {
