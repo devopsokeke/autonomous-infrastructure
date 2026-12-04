@@ -63,6 +63,23 @@ pipeline {
                 }
             }
         }
+        stage('Terraform Validate') {
+            steps {
+                dir('terraform/local-lab') {
+                    sh '''
+                        echo "Initializing Terraform..."
+
+                        terraform init -backend=false
+
+                        echo "Validating Terraform configuration..."
+
+                        terraform validate
+
+                        echo "Terraform validation passed."
+                    '''
+                }
+            }
+        }
 
     }
 
