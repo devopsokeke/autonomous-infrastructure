@@ -1,9 +1,14 @@
-output "config_file_path" {
-  description = "Path to the generated application configuration file"
-  value       = local_file.config.filename
+
+output "config_content" {
+  description = "Application configuration content"
+  value = join("\n", [
+    "Application: ${var.app_name}",
+    "Environment: ${var.environment}",
+    "Platform: Autonomous Infrastructure Platform"
+  ])
 }
 
-output "config_file_id" {
-  description = "Unique identifier of the generated configuration file"
-  value       = local_file.config.id
+output "config_id" {
+  description = "Unique identifier of the configuration data"
+  value       = terraform_data.config.id
 }

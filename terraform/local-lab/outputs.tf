@@ -8,12 +8,12 @@ output "deployment_environment" {
   value       = var.environment
 }
 
-output "configuration_file" {
-  description = "Path to the generated configuration file"
-  value       = module.application_config.config_file_path
+output "configuration_content" {
+  description = "Application configuration content"
+  value       = module.application_config.config_content
 }
 
-output "configuration_file_id" {
-  description = "Unique identifier of the generated configuration file"
-  value       = module.application_config.config_file_id
+output "configuration_id" {
+  description = "Unique identifier of the configuration data"
+  value       = module.application_config.config_id
 }

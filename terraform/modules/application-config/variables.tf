@@ -7,7 +7,3 @@ variable "environment" {
   description = "Deployment environment"
   type        = string
 }
-variable "output_directory" {
-  description = "Directory where the application configuration file will be created"
-  type        = string
-}
