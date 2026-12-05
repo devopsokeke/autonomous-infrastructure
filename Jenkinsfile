@@ -63,13 +63,21 @@ pipeline {
                 }
             }
         }
-        stage('Terraform Validate') {
-            steps {
+
+stage('Terraform Validate') {
+    steps {
+        withCredentials([
+            string(credentialsId: 'aws-aip-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+            string(credentialsId: 'aws-aip-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+        ]) {
+            withEnv(['AWS_DEFAULT_REGION=us-east-1']) {
                 dir('terraform/local-lab') {
                     sh '''
-                        echo "Initializing Terraform..."
+                        set +x
 
-                        terraform init -backend=false
+                        echo "Initializing Terraform with the remote S3 backend..."
+
+                        terraform init -reconfigure -input=false
 
                         echo "Validating Terraform configuration..."
 
@@ -80,33 +88,42 @@ pipeline {
                 }
             }
         }
-        stage('Terraform Plan') {
-            steps {
+    }
+}
+
+
+stage('Terraform Plan') {
+    steps {
+        withCredentials([
+            string(credentialsId: 'aws-aip-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+            string(credentialsId: 'aws-aip-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+        ]) {
+            withEnv(['AWS_DEFAULT_REGION=us-east-1']) {
                 dir('terraform/local-lab') {
                     sh '''
+                        set +x
                         set -o pipefail
+
                         echo "Generating development Terraform plan..."
 
                         terraform workspace select default
 
                         terraform plan \
                             -input=false \
+                            -lock-timeout=30s \
                             -no-color | tee development-plan.txt
 
                         echo "Development Terraform plan completed."
 
-                        echo "Selecting or creating production workspace..."
+                        echo "Selecting production workspace..."
 
-                        if terraform workspace select production; then
-                            echo "Production workspace selected."
-                        else
-                            terraform workspace new production
-                        fi
+                        terraform workspace select production
 
                         echo "Generating production Terraform plan..."
 
                         terraform plan \
                             -input=false \
+                            -lock-timeout=30s \
                             -no-color \
                             -var-file=production.tfvars | tee production-plan.txt
 
@@ -116,7 +133,9 @@ pipeline {
             }
         }
     }
+}
 
+    }
     post {
         success {
             archiveArtifacts(
