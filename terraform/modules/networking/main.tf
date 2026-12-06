@@ -112,21 +112,13 @@ resource "aws_subnet" "private" {
   }
 }
 
-resource "aws_security_group" "public" {
-  name        = "${var.project_name}-${var.environment}-public-sg"
-  description = "Security group for public-facing AIP resources"
+resource "aws_security_group" "alb" {
+  name        = "${var.project_name}-${var.environment}-alb-sg"
+  description = "Security group for the AIP Application Load Balancer"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description = "Allow HTTPS traffic"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   tags = {
-    Name        = "${var.project_name}-${var.environment}-public-sg"
+    Name        = "${var.project_name}-${var.environment}-alb-sg"
     Environment = var.environment
     Project     = var.project_name
     Network     = "Public"
@@ -134,16 +126,46 @@ resource "aws_security_group" "public" {
   }
 }
 
-resource "aws_security_group" "private" {
-  name        = "${var.project_name}-${var.environment}-private-sg"
-  description = "Security group for private AIP application resources"
+resource "aws_security_group" "application" {
+  name        = "${var.project_name}-${var.environment}-application-sg"
+  description = "Security group for private AIP application workloads"
   vpc_id      = aws_vpc.main.id
 
   tags = {
-    Name        = "${var.project_name}-${var.environment}-private-sg"
+    Name        = "${var.project_name}-${var.environment}-application-sg"
     Environment = var.environment
     Project     = var.project_name
     Network     = "Private"
     ManagedBy   = "Terraform"
   }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_https" {
+  security_group_id = aws_security_group.alb.id
+
+  description = "Allow HTTPS traffic from the internet"
+  cidr_ipv4   = "0.0.0.0/0"
+  from_port   = 443
+  to_port     = 443
+  ip_protocol = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "alb_to_application" {
+  security_group_id            = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.application.id
+
+  description = "Allow ALB traffic to application workloads on port 3000"
+  from_port   = 3000
+  to_port     = 3000
+  ip_protocol = "tcp"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "application_from_alb" {
+  security_group_id            = aws_security_group.application.id
+  referenced_security_group_id = aws_security_group.alb.id
+
+  description = "Allow application traffic only from the ALB on port 3000"
+  from_port   = 3000
+  to_port     = 3000
+  ip_protocol = "tcp"
 }
