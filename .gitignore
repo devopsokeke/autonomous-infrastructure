@@ -42,3 +42,4 @@ venv/
 # Terraform local lab generated files
 terraform/local-lab/*-development.txt
 terraform/local-lab/*-production.txt
+.venv-checkov/
