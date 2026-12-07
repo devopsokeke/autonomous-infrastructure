@@ -39,3 +39,30 @@ module "networking" {
   public_subnet_cidrs  = var.public_subnet_cidrs
   private_subnet_cidrs = var.private_subnet_cidrs
 }
+
+module "load_balancer" {
+  source = "../modules/load-balancer"
+
+  project_name = var.app_name
+  environment  = var.environment
+
+  vpc_id                = module.networking.vpc_id
+  public_subnet_ids     = module.networking.public_subnet_ids
+  alb_security_group_id = module.networking.alb_security_group_id
+
+  access_logs_bucket = module.alb_logging.bucket_name
+  access_logs_prefix = var.environment
+
+  depends_on = [module.alb_logging]
+}
+
+module "alb_logging" {
+  source = "../modules/alb-logging"
+
+  bucket_name = "aip-alb-logs-407404299913-${var.environment}"
+
+  project_name = var.app_name
+  environment  = var.environment
+
+  log_retention_days = 90
+}
