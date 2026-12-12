@@ -1,27 +1,64 @@
-import 'dotenv/config';
-
 import assert from 'node:assert/strict';
-import { ChatOpenAI } from '@langchain/openai';
-
 import { createInvestigationGraph } from './graphs/investigation-graph.js';
 
 async function main(): Promise<void> {
   console.log('\n===== PARTIAL INVESTIGATION GRAPH TEST =====');
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  let modelCalls = 0;
 
-  if (!apiKey) {
-    throw new Error('OPENAI_API_KEY is missing from .env');
-  }
+  const model = {
+    invoke: async (
+      messages: Array<{
+        role: 'system' | 'user';
+        content: string;
+      }>,
+    ): Promise<{ content: string }> => {
+      modelCalls++;
 
-  const modelName = process.env.OPENAI_MODEL ?? 'gpt-6.2-sol';
+      const systemPrompt = messages[0]?.content ?? '';
 
-  const model = new ChatOpenAI({
-    model: modelName,
-    apiKey,
-    useResponsesApi: true,
-    maxTokens: 1500,
-  });
+      if (systemPrompt.includes('AIP Infrastructure Investigation Analyst')) {
+        return {
+          content: `
+Confirmed findings:
+- Two simulated pods are running.
+- Prometheus query evidence is unavailable due to a simulated connection failure.
+- NodeClockNotSynchronising is pending.
+- The etcd target is down.
+
+Recommended next investigation:
+Perform read-only checks of etcd target health and Prometheus connectivity.
+          `,
+        };
+      }
+
+      if (systemPrompt.includes('AIP Infrastructure Investigation Reporter')) {
+        return {
+          content: `
+## Investigation Summary
+The simulated investigation completed with partial evidence.
+
+## Confirmed Findings
+Two pods are running. The etcd target is down.
+
+## Prometheus Alerts and Target Health
+NodeClockNotSynchronising is pending. The etcd target is down.
+
+## Potential Causes
+The simulated evidence does not establish root cause.
+
+## Recommended Next Investigations
+Perform read-only checks of etcd and Prometheus connectivity.
+
+## Overall Assessment
+Investigation completed with one unavailable evidence source.
+          `,
+        };
+      }
+
+      throw new Error('Unexpected model invocation');
+    },
+  };
 
   const fakeTools = [
     {
@@ -112,6 +149,9 @@ read-only follow-up investigations. Do not claim infrastructure changes.
 
   console.log('\n===== GENERATED INVESTIGATION REPORT =====');
   console.log(result.report);
+
+  assert.equal(modelCalls, 2);
+  console.log('PASS: Mock model invoked twice (analysis and report)');
 
   console.log('\n===== PARTIAL INVESTIGATION GRAPH TEST PASSED =====');
 }

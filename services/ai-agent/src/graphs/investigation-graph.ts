@@ -6,12 +6,20 @@ import {
 } from '@langchain/langgraph';
 
 import type { DynamicStructuredTool } from '@langchain/core/tools';
-import type { ChatOpenAI } from '@langchain/openai';
 
 import {
   InvestigationState,
   type ToolEvidence,
 } from './investigation-state.js';
+
+type InvestigationModel = {
+  invoke: (
+    messages: Array<{
+      role: 'system' | 'user';
+      content: string;
+    }>,
+  ) => Promise<{ content: unknown }>;
+};
 
 export type ToolResult = ToolEvidence;
 
@@ -228,7 +236,7 @@ function validateEvidenceNode() {
 }
 
 // Node 2: Analyse the collected infrastructure evidence.
-function analyzeEvidence(model: ChatOpenAI) {
+function analyzeEvidence(model: InvestigationModel) {
   return async (state: typeof InvestigationState.State) => {
     console.log('\n===== ANALYSING INFRASTRUCTURE EVIDENCE =====');
 
@@ -282,7 +290,7 @@ Provide a concise technical analysis with:
 }
 
 // Node 3: Generate the final investigation report.
-function generateReport(model: ChatOpenAI) {
+function generateReport(model: InvestigationModel) {
   return async (state: typeof InvestigationState.State) => {
     console.log('\n===== GENERATING INVESTIGATION REPORT =====');
 
@@ -337,7 +345,7 @@ Generate the final report.
 // Build and compile the LangGraph workflow.
 export function createInvestigationGraph(
   tools: DynamicStructuredTool[],
-  model: ChatOpenAI,
+  model: InvestigationModel,
 ) {
   const graph = new StateGraph(InvestigationState)
     .addNode('collect_evidence', collectEvidence(tools))
