@@ -63,6 +63,57 @@ pipeline {
                 }
             }
         }
+        stage('AI Agent Build and Test') {
+            steps {
+                sh '''#!/bin/bash
+                    set -euo pipefail
+
+                    BUILD_VOLUME="aip-agent-build-${BUILD_NUMBER}"
+
+                    cleanup() {
+                        docker volume rm "$BUILD_VOLUME" >/dev/null 2>&1 || true
+                    }
+
+                    trap cleanup EXIT
+
+                    echo "Creating isolated AI agent build volume..."
+                    docker volume create "$BUILD_VOLUME" >/dev/null
+
+                    echo "Copying committed AI agent source into the build volume..."
+
+                    git archive --format=tar HEAD services/ai-agent | \
+                    docker run --rm -i \
+                        --mount type=volume,source="$BUILD_VOLUME",target=/build \
+                        node:24-bookworm-slim \
+                        sh -c '
+                            set -eu
+                            tar -xf - -C /build --strip-components=2
+                            chown -R 1000:1000 /build
+                        '
+
+                    echo "Installing AI agent dependencies..."
+
+                    docker run --rm \
+                        --user 1000:1000 \
+                        --mount type=volume,source="$BUILD_VOLUME",target=/app \
+                        --workdir /app \
+                        node:24-bookworm-slim \
+                        sh -c '
+                            set -eu
+
+                            npm ci
+
+                            echo "Building AI agent..."
+                            npm run build
+
+                            echo "Running AI agent tests..."
+                            npm test
+                        '
+
+                    echo "AI agent build and tests passed."
+                '''
+            }
+        }
 
 stage('Terraform Validate') {
     steps {

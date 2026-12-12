@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts",
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js"
