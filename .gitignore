@@ -43,3 +43,4 @@ venv/
 terraform/local-lab/*-development.txt
 terraform/local-lab/*-production.txt
 .venv-checkov/
+services/mcp-server/src/server.ts.backup
