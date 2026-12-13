@@ -103,6 +103,9 @@ pipeline {
 
                             npm ci
 
+                            echo "Checking AI agent formatting..."
+                            npm run format:check
+
                             echo "Building AI agent..."
                             npm run build
 
