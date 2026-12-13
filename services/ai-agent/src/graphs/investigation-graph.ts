@@ -1,15 +1,11 @@
-
-import {
-  END,
-  START,
-  StateGraph,
-} from '@langchain/langgraph';
+import { END, START, StateGraph } from '@langchain/langgraph';
 
 import type { DynamicStructuredTool } from '@langchain/core/tools';
 
 import {
   InvestigationState,
   type ToolEvidence,
+  type EvidenceAssessment,
 } from './investigation-state.js';
 
 type InvestigationModel = {
@@ -22,7 +18,6 @@ type InvestigationModel = {
 };
 
 export type ToolResult = ToolEvidence;
-
 
 export async function invokeReadOnlyTool(
   tools: DynamicStructuredTool[],
@@ -48,8 +43,7 @@ export async function invokeReadOnlyTool(
       'isError' in result &&
       result.isError === true
     ) {
-      const errorContent =
-        'content' in result ? result.content : undefined;
+      const errorContent = 'content' in result ? result.content : undefined;
 
       return {
         status: 'error',
@@ -58,11 +52,7 @@ export async function invokeReadOnlyTool(
     }
 
     // Detect empty responses.
-    if (
-      result === null ||
-      result === undefined ||
-      result === ''
-    ) {
+    if (result === null || result === undefined || result === '') {
       return {
         status: 'error',
         error: 'MCP tool returned an empty response.',
@@ -104,10 +94,48 @@ function getMessageText(content: unknown): string {
   return JSON.stringify(content, null, 2);
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === 'string')
+  );
+}
+
+function parseEvidenceAssessment(content: unknown): EvidenceAssessment {
+  const responseText = getMessageText(content).trim();
+
+  const jsonText = responseText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+
+  const parsed: unknown = JSON.parse(jsonText);
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Evidence assessment must be a JSON object.');
+  }
+
+  const assessment = parsed as Record<string, unknown>;
+
+  if (
+    typeof assessment.sufficient !== 'boolean' ||
+    typeof assessment.rationale !== 'string' ||
+    !assessment.rationale.trim() ||
+    !isStringArray(assessment.missingEvidence) ||
+    !isStringArray(assessment.recommendedFollowUps)
+  ) {
+    throw new Error('Evidence assessment has an invalid structure.');
+  }
+
+  return {
+    sufficient: assessment.sufficient,
+    rationale: assessment.rationale,
+    missingEvidence: assessment.missingEvidence,
+    recommendedFollowUps: assessment.recommendedFollowUps,
+  };
+}
+
 // Node 1: Collect evidence from all four read-only MCP tools.
-function collectEvidence(
-  tools: DynamicStructuredTool[],
-) {
+function collectEvidence(tools: DynamicStructuredTool[]) {
   return async (_state: typeof InvestigationState.State) => {
     console.log('\n===== COLLECTING INFRASTRUCTURE EVIDENCE =====');
 
@@ -126,11 +154,7 @@ function collectEvidence(
       toolCalls.map(async (call) => {
         console.log(`Collecting: ${call.name}`);
 
-        const result = await invokeReadOnlyTool(
-          tools,
-          call.name,
-          call.args,
-        );
+        const result = await invokeReadOnlyTool(tools, call.name, call.args);
 
         return [call.key, result] as const;
       }),
@@ -188,10 +212,7 @@ export function validateEvidence(
       continue;
     }
 
-    if (
-      item.status !== 'success' &&
-      item.status !== 'error'
-    ) {
+    if (item.status !== 'success' && item.status !== 'error') {
       errors.push(`Invalid evidence status: ${toolName}`);
       continue;
     }
@@ -235,6 +256,79 @@ function validateEvidenceNode() {
   };
 }
 
+// Assess whether collected evidence is sufficient for the investigation.
+function assessEvidence(model: InvestigationModel) {
+  return async (state: typeof InvestigationState.State) => {
+    console.log('\n===== ASSESSING EVIDENCE SUFFICIENCY =====');
+
+    let evidenceAssessment: EvidenceAssessment;
+
+    try {
+      const response = await model.invoke([
+        {
+          role: 'system',
+          content: `
+You are the AIP Infrastructure Evidence Sufficiency Assessor.
+
+Determine whether the collected evidence is sufficient to answer
+the user's investigation question reliably.
+
+Rules:
+- Assess evidence against the actual investigation question.
+- Check the status of every evidence item.
+- Treat failed or missing evidence as unavailable.
+- Do not assume that every failed tool makes the investigation insufficient.
+- Missing evidence that is irrelevant to the question does not automatically
+  make an investigation insufficient.
+- Mark evidence sufficient only when the available evidence supports
+  a reliable answer without unsupported assumptions.
+- If evidence is insufficient, identify specific missing information.
+- Recommend useful additional read-only investigations.
+- Never recommend infrastructure changes or remediation actions.
+
+Return ONLY a valid JSON object using this exact structure:
+
+{
+  "sufficient": false,
+  "rationale": "Explanation of the decision",
+  "missingEvidence": ["Specific missing evidence"],
+  "recommendedFollowUps": ["Read-only follow-up investigation"]
+}
+          `,
+        },
+        {
+          role: 'user',
+          content: `
+Investigation question:
+${state.question}
+
+Collected evidence:
+${JSON.stringify(state.evidence, null, 2)}
+          `,
+        },
+      ]);
+
+      evidenceAssessment = parseEvidenceAssessment(response.content);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+
+      evidenceAssessment = {
+        sufficient: false,
+        rationale: `Evidence assessment failed closed: ${reason}`,
+        missingEvidence: [
+          'A valid evidence sufficiency assessment could not be produced.',
+        ],
+        recommendedFollowUps: [],
+      };
+    }
+
+    console.log(`Evidence sufficient: ${evidenceAssessment.sufficient}`);
+    console.log(`Assessment: ${evidenceAssessment.rationale}`);
+
+    return { evidenceAssessment };
+  };
+}
+
 // Node 2: Analyse the collected infrastructure evidence.
 function analyzeEvidence(model: InvestigationModel) {
   return async (state: typeof InvestigationState.State) => {
@@ -271,6 +365,9 @@ ${state.question}
 
 Collected infrastructure evidence:
 ${JSON.stringify(state.evidence, null, 2)}
+
+Evidence sufficiency assessment:
+${JSON.stringify(state.evidenceAssessment, null, 2)}
 
 Provide a concise technical analysis with:
 1. Confirmed findings.
@@ -329,6 +426,9 @@ ${JSON.stringify(state.evidence, null, 2)}
 Investigation analysis:
 ${state.analysis}
 
+Evidence sufficiency assessment:
+${JSON.stringify(state.evidenceAssessment, null, 2)}
+
 Generate the final report.
         `,
       },
@@ -350,13 +450,28 @@ export function createInvestigationGraph(
   const graph = new StateGraph(InvestigationState)
     .addNode('collect_evidence', collectEvidence(tools))
     .addNode('validate_evidence', validateEvidenceNode())
+    .addNode('assess_evidence', assessEvidence(model))
     .addNode('analyze_evidence', analyzeEvidence(model))
     .addNode('generate_report', generateReport(model))
     .addEdge(START, 'collect_evidence')
     .addEdge('collect_evidence', 'validate_evidence')
-    .addEdge('validate_evidence', 'analyze_evidence')
+    .addEdge('validate_evidence', 'assess_evidence')
+    .addConditionalEdges('assess_evidence', routeAfterAssessment)
     .addEdge('analyze_evidence', 'generate_report')
     .addEdge('generate_report', END);
 
   return graph.compile();
+}
+
+// Decide the next node based on evidence sufficiency.
+function routeAfterAssessment(
+  state: typeof InvestigationState.State,
+): 'analyze_evidence' | 'generate_report' {
+  if (state.evidenceAssessment.sufficient) {
+    console.log('Routing: evidence is sufficient.');
+    return 'analyze_evidence';
+  }
+
+  console.log('Routing: evidence is insufficient.');
+  return 'generate_report';
 }

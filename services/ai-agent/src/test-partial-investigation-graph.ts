@@ -17,6 +17,22 @@ async function main(): Promise<void> {
 
       const systemPrompt = messages[0]?.content ?? '';
 
+      if (
+        systemPrompt.includes(
+          'AIP Infrastructure Evidence Sufficiency Assessor',
+        )
+      ) {
+        return {
+          content: JSON.stringify({
+            sufficient: false,
+            rationale:
+              'The Prometheus query failed, leaving the requested up metric unavailable.',
+            missingEvidence: ['Prometheus up metric query result.'],
+            recommendedFollowUps: ['Retry the read-only Prometheus up query.'],
+          }),
+        };
+      }
+
       if (systemPrompt.includes('AIP Infrastructure Investigation Analyst')) {
         return {
           content: `
@@ -81,9 +97,7 @@ Investigation completed with one unavailable evidence source.
       name: 'aip_prometheus_alerts',
       invoke: async () =>
         JSON.stringify({
-          alerts: [
-            { name: 'NodeClockNotSynchronising', state: 'pending' },
-          ],
+          alerts: [{ name: 'NodeClockNotSynchronising', state: 'pending' }],
         }),
     },
     {
@@ -141,8 +155,20 @@ read-only follow-up investigations. Do not claim infrastructure changes.
   assert.equal(failed, 1);
   console.log('PASS: Three successful tools and one failed tool');
 
-  assert.ok(result.analysis.trim().length > 0);
-  console.log('PASS: AI analysis generated');
+  assert.equal(result.evidenceAssessment.sufficient, false);
+
+  assert.match(result.evidenceAssessment.rationale, /Prometheus query failed/);
+
+  assert.ok(result.evidenceAssessment.missingEvidence.length > 0);
+
+  assert.ok(result.evidenceAssessment.recommendedFollowUps.length > 0);
+
+  console.log(
+    'PASS: Evidence sufficiency assessment identifies missing evidence',
+  );
+
+  assert.equal(result.analysis, '');
+  console.log('PASS: Insufficient evidence bypasses final analysis');
 
   assert.ok(result.report.trim().length > 0);
   console.log('PASS: Final report generated');
@@ -151,7 +177,7 @@ read-only follow-up investigations. Do not claim infrastructure changes.
   console.log(result.report);
 
   assert.equal(modelCalls, 2);
-  console.log('PASS: Mock model invoked twice (analysis and report)');
+  console.log('PASS: Mock model invoked twice (assessment and report)');
 
   console.log('\n===== PARTIAL INVESTIGATION GRAPH TEST PASSED =====');
 }
