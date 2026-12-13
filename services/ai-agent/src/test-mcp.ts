@@ -1,4 +1,3 @@
-
 import { AIPMCPClient } from './integrations/mcp-client.js';
 
 async function main(): Promise<void> {
@@ -16,10 +15,7 @@ async function main(): Promise<void> {
     for (const tool of tools) {
       console.log(`\nName: ${tool.name}`);
       console.log(`Description: ${tool.description ?? 'No description'}`);
-      console.log(
-        'Input schema:',
-        JSON.stringify(tool.inputSchema, null, 2),
-      );
+      console.log('Input schema:', JSON.stringify(tool.inputSchema, null, 2));
     }
 
     console.log('\n===== MCP DISCOVERY COMPLETED =====');

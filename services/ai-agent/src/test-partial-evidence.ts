@@ -45,15 +45,9 @@ async function runTest() {
   };
 
   // Verify three successful results and one failure.
-  assert.equal(
-    results.filter((item) => item.status === 'success').length,
-    3,
-  );
+  assert.equal(results.filter((item) => item.status === 'success').length, 3);
 
-  assert.equal(
-    results.filter((item) => item.status === 'error').length,
-    1,
-  );
+  assert.equal(results.filter((item) => item.status === 'error').length, 1);
 
   assert.equal(
     evidence.prometheusQuery.error,

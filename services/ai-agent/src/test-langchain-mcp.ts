@@ -1,4 +1,3 @@
-
 import { AIPLangChainMCP } from './integrations/langchain-mcp.js';
 
 async function main(): Promise<void> {
@@ -19,9 +18,7 @@ async function main(): Promise<void> {
 
     console.log('\n===== TESTING LIST_PODS TOOL =====');
 
-    const listPodsTool = tools.find(
-      (tool) => tool.name.endsWith('list_pods'),
-    );
+    const listPodsTool = tools.find((tool) => tool.name.endsWith('list_pods'));
 
     if (!listPodsTool) {
       throw new Error('list_pods tool was not discovered.');

@@ -1,4 +1,3 @@
-
 import 'dotenv/config';
 import OpenAI from 'openai';
 
@@ -15,7 +14,8 @@ async function main(): Promise<void> {
 
   const response = await openai.responses.create({
     model: process.env.OPENAI_MODEL ?? 'gpt-6.2-sol',
-    instructions: 'You are an infrastructure engineering assistant. Answer concisely.',
+    instructions:
+      'You are an infrastructure engineering assistant. Answer concisely.',
     input: 'Reply with: AIP OpenAI connection successful.',
     max_output_tokens: 100,
   });
@@ -34,7 +34,10 @@ main().catch((error: unknown) => {
     console.error('OpenAI API error:', error.status, error.code);
     console.error('Request ID:', error.requestID);
   } else {
-    console.error('Connection test failed:', error instanceof Error ? error.message : 'Unknown error');
+    console.error(
+      'Connection test failed:',
+      error instanceof Error ? error.message : 'Unknown error',
+    );
   }
 
   process.exitCode = 1;

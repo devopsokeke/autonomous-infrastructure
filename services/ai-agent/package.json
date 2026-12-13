@@ -7,7 +7,9 @@
     "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts",
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\""
   },
   "keywords": [],
   "author": "",
@@ -15,6 +17,7 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },

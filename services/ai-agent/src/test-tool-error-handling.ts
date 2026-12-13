@@ -1,9 +1,6 @@
-
 import assert from 'node:assert/strict';
 
-import {
-  invokeReadOnlyTool,
-} from './graphs/investigation-graph.js';
+import { invokeReadOnlyTool } from './graphs/investigation-graph.js';
 
 async function runTests() {
   console.log('\n===== MCP TOOL ERROR-HANDLING TESTS =====');
@@ -32,9 +29,7 @@ async function runTests() {
         name: 'aipInfrastructure_prometheus_query',
         invoke: async () => ({
           isError: true,
-          content: [
-            { type: 'text', text: 'Prometheus unavailable' },
-          ],
+          content: [{ type: 'text', text: 'Prometheus unavailable' }],
         }),
       } as never,
     ],
@@ -47,11 +42,7 @@ async function runTests() {
   console.log('PASS: MCP error response');
 
   // Test 3: Missing tool.
-  const missing = await invokeReadOnlyTool(
-    [],
-    'list_pods',
-    {},
-  );
+  const missing = await invokeReadOnlyTool([], 'list_pods', {});
 
   assert.equal(missing.status, 'error');
   assert.match(missing.error ?? '', /MCP tool not found/);

@@ -1,4 +1,3 @@
-
 import { MCPAdapter } from '@langchain/mcp-adapters';
 import type { DynamicStructuredTool } from '@langchain/core/tools';
 import { dirname, resolve } from 'node:path';
@@ -11,10 +10,7 @@ export class AIPLangChainMCP {
   private tools: DynamicStructuredTool[] = [];
 
   constructor() {
-    const mcpServerDirectory = resolve(
-      currentDirectory,
-      '../../../mcp-server',
-    );
+    const mcpServerDirectory = resolve(currentDirectory, '../../../mcp-server');
 
     this.adapter = new MCPAdapter({
       servers: {

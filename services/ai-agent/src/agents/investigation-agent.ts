@@ -1,4 +1,3 @@
-
 import 'dotenv/config';
 
 import { ChatOpenAI } from '@langchain/openai';
@@ -43,7 +42,9 @@ export class AIPInvestigationAgent {
 
   async investigate(question: string): Promise<string> {
     if (!this.graph) {
-      throw new Error('Investigation graph is not initialized. Call connect() first.');
+      throw new Error(
+        'Investigation graph is not initialized. Call connect() first.',
+      );
     }
 
     if (!question.trim()) {

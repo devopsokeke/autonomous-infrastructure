@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 
-import {
-  validateEvidence,
-} from './graphs/investigation-graph.js';
+import { validateEvidence } from './graphs/investigation-graph.js';
 
 async function runTests() {
   console.log('\n===== EVIDENCE VALIDATION TESTS =====');
