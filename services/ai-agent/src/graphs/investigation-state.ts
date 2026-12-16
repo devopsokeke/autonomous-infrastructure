@@ -14,11 +14,44 @@ export type InvestigationEvidence = {
   targets?: ToolEvidence;
 };
 
+// Validated read-only follow-up requests.
+export type FollowUpRequest =
+  | {
+      tool: 'list_pods';
+      args: { namespace?: string };
+      reason: string;
+    }
+  | {
+      tool: 'prometheus_query';
+      args: { query: string };
+      reason: string;
+    }
+  | {
+      tool: 'prometheus_alerts';
+      args: {
+        state?: 'firing' | 'pending';
+        severity?: 'critical' | 'warning' | 'info' | 'none';
+      };
+      reason: string;
+    }
+  | {
+      tool: 'prometheus_targets';
+      args: { health?: 'up' | 'down' | 'unknown' };
+      reason: string;
+    };
+
 export type EvidenceAssessment = {
   sufficient: boolean;
   rationale: string;
   missingEvidence: string[];
-  recommendedFollowUps: string[];
+  recommendedFollowUps: FollowUpRequest[];
+};
+
+export type FollowUpHistoryEntry = {
+  round: number;
+  request: FollowUpRequest;
+  evidenceKey: keyof InvestigationEvidence;
+  outcome: ToolEvidence;
 };
 
 export const InvestigationState = Annotation.Root({
@@ -27,7 +60,10 @@ export const InvestigationState = Annotation.Root({
 
   // Structured results collected from infrastructure tools
   evidence: Annotation<InvestigationEvidence>({
-    reducer: (_, update) => update,
+    reducer: (current, update) => ({
+    ...current,
+    ...update,
+  }),
     default: () => ({}),
   }),
 
@@ -41,6 +77,16 @@ export const InvestigationState = Annotation.Root({
       recommendedFollowUps: [],
     }),
   }),
+
+followUpRound: Annotation<number>({
+  reducer: (_, update) => update,
+  default: () => 0,
+}),
+
+followUpHistory: Annotation<FollowUpHistoryEntry[]>({
+  reducer: (current, update) => [...current, ...update],
+  default: () => [],
+}),
 
   // AI interpretation of the collected evidence
   analysis: Annotation<string>({

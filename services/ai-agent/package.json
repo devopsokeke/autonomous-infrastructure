@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts",
+  "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts && tsx src/test-follow-up-validation.ts && tsx src/test-follow-up-execution.ts",
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",

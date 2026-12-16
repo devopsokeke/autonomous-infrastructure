@@ -5,6 +5,7 @@ async function main(): Promise<void> {
   console.log('\n===== PARTIAL INVESTIGATION GRAPH TEST =====');
 
   let modelCalls = 0;
+  let prometheusCalls = 0;
 
   const model = {
     invoke: async (
@@ -17,21 +18,41 @@ async function main(): Promise<void> {
 
       const systemPrompt = messages[0]?.content ?? '';
 
-      if (
-        systemPrompt.includes(
-          'AIP Infrastructure Evidence Sufficiency Assessor',
-        )
-      ) {
-        return {
-          content: JSON.stringify({
-            sufficient: false,
-            rationale:
-              'The Prometheus query failed, leaving the requested up metric unavailable.',
-            missingEvidence: ['Prometheus up metric query result.'],
-            recommendedFollowUps: ['Retry the read-only Prometheus up query.'],
-          }),
-        };
-      }
+if (
+  systemPrompt.includes(
+    'AIP Infrastructure Evidence Sufficiency Assessor',
+  )
+) {
+  const userPrompt = messages[1]?.content ?? '';
+
+  if (userPrompt.includes('"round": 1')) {
+    return {
+      content: JSON.stringify({
+        sufficient: true,
+        rationale:
+          'The follow-up Prometheus query succeeded and supplied the missing metric evidence.',
+        missingEvidence: [],
+        recommendedFollowUps: [],
+      }),
+    };
+  }
+
+  return {
+    content: JSON.stringify({
+      sufficient: false,
+      rationale:
+        'The Prometheus query failed, leaving the requested up metric unavailable.',
+      missingEvidence: ['Prometheus up metric query result.'],
+      recommendedFollowUps: [
+        {
+          tool: 'prometheus_query',
+          args: { query: 'up' },
+          reason: 'Retry the read-only Prometheus up query.',
+        },
+      ],
+    }),
+  };
+}
 
       if (systemPrompt.includes('AIP Infrastructure Investigation Analyst')) {
         return {
@@ -87,12 +108,24 @@ Investigation completed with one unavailable evidence source.
           ],
         }),
     },
-    {
-      name: 'aip_prometheus_query',
-      invoke: async () => {
-        throw new Error('Simulated Prometheus connection failure');
-      },
-    },
+{
+  name: 'aip_prometheus_query',
+  invoke: async () => {
+    prometheusCalls++;
+
+    console.log(`Mock Prometheus invocation: ${prometheusCalls}`);
+
+    if (prometheusCalls === 1) {
+      throw new Error('Simulated Prometheus connection failure');
+    }
+
+    return JSON.stringify({
+      status: 'success',
+      query: 'up',
+      result: [{ metric: 'up', value: 1 }],
+    });
+  },
+},
     {
       name: 'aip_prometheus_alerts',
       invoke: async () =>
@@ -125,59 +158,49 @@ read-only follow-up investigations. Do not claim infrastructure changes.
 
   console.log('\n===== VERIFYING GRAPH RESULTS =====');
 
-  const evidence = result.evidence;
 
-  assert.equal(evidence.pods?.status, 'success');
-  console.log('PASS: Pod evidence collected');
+const evidence = result.evidence;
 
-  assert.equal(evidence.prometheusQuery?.status, 'error');
-  assert.match(
-    evidence.prometheusQuery.error ?? '',
-    /Simulated Prometheus connection failure/,
-  );
-  console.log('PASS: Prometheus query failure captured');
+assert.equal(evidence.pods?.status, 'success');
+console.log('PASS: Pod evidence collected');
 
-  assert.equal(evidence.alerts?.status, 'success');
-  console.log('PASS: Alert evidence collected');
+assert.equal(evidence.prometheusQuery?.status, 'success');
+console.log('PASS: Prometheus follow-up query succeeded');
 
-  assert.equal(evidence.targets?.status, 'success');
-  console.log('PASS: Target evidence collected');
+assert.equal(prometheusCalls, 2);
+console.log('PASS: Prometheus queried twice (initial collection and follow-up)');
 
-  const successful = Object.values(evidence).filter(
-    (item) => item.status === 'success',
-  ).length;
+assert.equal(evidence.alerts?.status, 'success');
+console.log('PASS: Alert evidence collected');
 
-  const failed = Object.values(evidence).filter(
-    (item) => item.status === 'error',
-  ).length;
+assert.equal(evidence.targets?.status, 'success');
+console.log('PASS: Target evidence collected');
 
-  assert.equal(successful, 3);
-  assert.equal(failed, 1);
-  console.log('PASS: Three successful tools and one failed tool');
+assert.equal(result.followUpRound, 1);
+console.log('PASS: Exactly one follow-up round executed');
 
-  assert.equal(result.evidenceAssessment.sufficient, false);
+assert.equal(result.followUpHistory.length, 1);
+console.log('PASS: One follow-up history entry recorded');
 
-  assert.match(result.evidenceAssessment.rationale, /Prometheus query failed/);
+const followUp = result.followUpHistory[0];
 
-  assert.ok(result.evidenceAssessment.missingEvidence.length > 0);
+assert.equal(followUp.round, 1);
+assert.equal(followUp.request.tool, 'prometheus_query');
+assert.equal(followUp.evidenceKey, 'prometheusQuery');
+assert.equal(followUp.outcome.status, 'success');
+console.log('PASS: Follow-up request and successful outcome preserved');
 
-  assert.ok(result.evidenceAssessment.recommendedFollowUps.length > 0);
+assert.equal(result.evidenceAssessment.sufficient, true);
+console.log('PASS: Evidence reassessed as sufficient');
 
-  console.log(
-    'PASS: Evidence sufficiency assessment identifies missing evidence',
-  );
+assert.ok(result.analysis.trim().length > 0);
+console.log('PASS: Final analysis generated');
 
-  assert.equal(result.analysis, '');
-  console.log('PASS: Insufficient evidence bypasses final analysis');
+assert.ok(result.report.trim().length > 0);
+console.log('PASS: Final report generated');
 
-  assert.ok(result.report.trim().length > 0);
-  console.log('PASS: Final report generated');
-
-  console.log('\n===== GENERATED INVESTIGATION REPORT =====');
-  console.log(result.report);
-
-  assert.equal(modelCalls, 2);
-  console.log('PASS: Mock model invoked twice (assessment and report)');
+assert.equal(modelCalls, 4);
+console.log('PASS: Mock model invoked four times (two assessments, analysis, report)');
 
   console.log('\n===== PARTIAL INVESTIGATION GRAPH TEST PASSED =====');
 }
