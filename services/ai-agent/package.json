@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts && tsx src/test-follow-up-validation.ts && tsx src/test-follow-up-execution.ts",
+    "test": "tsx src/test-tool-error-handling.ts && tsx src/test-evidence-validation.ts && tsx src/test-partial-evidence.ts && tsx src/test-partial-investigation-graph.ts && tsx src/test-follow-up-validation.ts && tsx src/test-follow-up-execution.ts && tsx src/test-checkpoint-persistence.ts && tsx src/test-remediation-database.ts && tsx src/test-remediation-lifecycle.ts",
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
@@ -16,20 +16,24 @@
   "license": "ISC",
   "type": "module",
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "better-sqlite3@12.11.1": true
   },
   "dependencies": {
     "@langchain/core": "^1.5.4",
     "@langchain/langgraph": "^1.8.0",
+    "@langchain/langgraph-checkpoint-sqlite": "^1.1.1",
     "@langchain/mcp-adapters": "^2.0.3",
     "@langchain/openai": "^1.8.8",
     "@modelcontextprotocol/client": "^2.5.0",
+    "better-sqlite3": "^12.11.1",
     "dotenv": "^18.0.10",
     "langchain": "^1.6.11",
     "openai": "^7.74.0"

@@ -44,3 +44,6 @@ terraform/local-lab/*-development.txt
 terraform/local-lab/*-production.txt
 .venv-checkov/
 services/mcp-server/src/server.ts.backup
+
+# AIP AI agent runtime data
+services/ai-agent/data/

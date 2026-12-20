@@ -25,7 +25,9 @@ Do not make any infrastructure changes.
     console.log('\n===== INVESTIGATION REQUEST =====');
     console.log(question);
 
-    const report = await agent.investigate(question);
+    const threadId = 'aip-kind-cluster-health-test';
+
+    const report = await agent.investigate(question, threadId);
 
     console.log('\n===== INVESTIGATION REPORT =====');
     console.log(report);

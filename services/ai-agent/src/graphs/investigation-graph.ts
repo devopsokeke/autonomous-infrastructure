@@ -1,6 +1,7 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 
 import type { DynamicStructuredTool } from '@langchain/core/tools';
+import type { BaseCheckpointSaver } from '@langchain/langgraph-checkpoint';
 
 import {
   InvestigationState,
@@ -759,6 +760,7 @@ Generate the final report.
 export function createInvestigationGraph(
   tools: DynamicStructuredTool[],
   model: InvestigationModel,
+  checkpointer?: BaseCheckpointSaver,
 ) {
   const graph = new StateGraph(InvestigationState)
     .addNode('collect_evidence', collectEvidence(tools))
@@ -775,7 +777,7 @@ export function createInvestigationGraph(
     .addEdge('analyze_evidence', 'generate_report')
     .addEdge('generate_report', END);
 
-  return graph.compile();
+    return graph.compile({ checkpointer });
 }
 
 // Decide the next node based on evidence sufficiency and follow-up limits.
